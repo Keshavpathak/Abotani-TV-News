@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win portable",
-    "dist:store": "electron-builder --win appx"
+    "dist:store": "electron-builder --win appx",
+    "dist:installer": "electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -48,6 +49,13 @@
       "displayName": "Abotani TV News",
       "backgroundColor": "#C8102E",
       "showNameOnTiles": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Abotani TV News"
     }
   }
 }
