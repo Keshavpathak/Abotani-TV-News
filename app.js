@@ -21,12 +21,18 @@ async function fetchPosts(key='all',n=20){
 }
 /* ---------- onboarding ---------- */
 const OB=[
- {t:'Welcome to Abotani TV',s:'Voice of the Northeast — Arunachal, Northeast aur India ki taaza khabrein, Live TV aur videos, sab ek premium Windows app me.',logo:1},
- {t:'What you will get',s:'Har din ground reports, breaking updates aur khaas shows.',rows:[['📰 Latest News','Arunachal se Delhi tak, har badi khabar sabse pehle'],['📺 Live TV & Videos','Ground reports aur special shows app ke andar'],['🔔 Breaking Alerts','Badi khabar par turant notification'],['⬇ Offline Reading','Saved khabrein bina internet padho']]},
- {t:'Choose your interests',s:'Apni pasand chunein — Home aapke hisaab se sajega.',chips:['Arunachal','Northeast','India','Politics','Business','Sports','Entertainment','Technology','Culture']},
- {t:'Choose language / Bhasha chunein',s:'English ya Hindi — kabhi bhi Settings se badal sakte hain.',chips:['English','Hindi']},
- {t:'Breaking news alerts',s:'Badi khabar aate hi Windows notification milega. Band bhi kar sakte hain.',chips:['Notifications ON','Notifications OFF']},
- {t:'Your city',s:'Weather aur local updates ke liye apna sheher chunein.',city:1}];
+ {t:'Welcome to Abotani TV',s:'Voice of the Northeast. Live news from Arunachal Pradesh, the Northeast and India — direct from abotanitv.in.',logo:1,
+  rows:[['📰 Live news feed','Stories load directly from the Abotani TV website. When a story is published on the site, it appears here.'],['📺 Videos in the app','Latest uploads from the official ABOTANI TV YouTube channel play inside this app.']]},
+ {t:'What this app does',s:'Every feature below works in this version — nothing is decorative.',
+  rows:[['🔥 Top Stories & Trending','The newest headlines in a rotating showcase, with a numbered trending list.'],['🔍 Search (Ctrl + K)','Search the full Abotani TV archive by keyword.'],['🔖 Save for offline','Tap Save on any story and read it later without internet, from Saved / Downloads.'],['🔊 Listen','Stories can be read aloud with the Listen button.'],['🌦 Weather','Current temperature for your chosen city in the top bar.']]},
+ {t:'Choose your interests',s:'Your picks move matching stories to the top of your home feed. You can change them anytime in Settings.',chips:['Arunachal','Northeast','India','Politics','Business','Sports','Entertainment','Technology','Culture'],
+  note:'How it works: stories from your chosen sections are shown first in Latest News.'},
+ {t:'Choose your language',s:'This switches the news source. The app interface stays in English.',chips:['English','Hindi'],
+  note:'English loads abotanitv.in. Hindi loads hindi.abotanitv.in. Change anytime in Settings.'},
+ {t:'Breaking news alerts',s:'While the app is open, it checks for a new top story every 5 minutes.',chips:['Alerts ON','Alerts OFF'],
+  note:'With alerts ON, a Windows notification appears when the top story changes. Windows may ask for notification permission once.'},
+ {t:'Your city',s:'Used only for the weather shown in the top bar.',city:1,
+  note:'Weather comes from Open-Meteo for the city you select. Change anytime in Settings.'}];
 let obStep=0;
 function renderOB(){
  const o=OB[obStep];let h='';
@@ -34,6 +40,7 @@ function renderOB(){
  h+=`<h2>${o.t}</h2><p class="sub">${o.s}</p>`;
  if(o.rows)h+='<div class="ob-list">'+o.rows.map(r=>`<div class="ob-row"><div><b>${r[0]}</b><br><span>${r[1]}</span></div></div>`).join('')+'</div>';
  if(o.chips)h+='<div class="ob-grid">'+o.chips.map(c=>`<button class="ob-chip ${obSelected(c)?'on':''}" data-chip="${c}">${c}</button>`).join('')+'</div>';
+ if(o.note)h+=`<div class="ob-note">ℹ️ ${o.note}</div>`;
  if(o.city)h+=`<div style="max-width:420px;margin:auto"><select id="obCity">${Object.keys(CITIES).map(c=>`<option ${c===prefs.city?'selected':''}>${c}</option>`).join('')}</select></div>`;
  $('#obBody').innerHTML=h;
  $('#obDots').innerHTML=OB.map((_,i)=>`<i class="${i===obStep?'on':''}"></i>`).join('');
@@ -67,22 +74,29 @@ function markNav(key){$$('#sideNav button').forEach(b=>b.classList.toggle('on',b
 async function go(key){
  markNav(key);clearInterval(slideTimer);
  if(key==='live')return liveView();
- if(key==='saved')return listView('Saved Stories',store.get('atv_saved',[]),'Koi saved khabar nahi hai. Article me 🔖 dabakar save karein.');
- if(key==='downloads')return listView('Downloads — Offline',store.get('atv_saved',[]),'Download ki hui khabrein yahan bina internet padh sakte hain.');
- if(key==='history')return listView('Reading History',store.get('atv_history',[]),'Abhi tak kuch nahi padha.');
+ if(key==='saved')return listView('Saved Stories',store.get('atv_saved',[]),'No saved stories yet. Open a story and tap Save to keep it here.');
+ if(key==='downloads')return listView('Downloads — Offline',store.get('atv_saved',[]),'Stories you save appear here and can be read without internet.');
+ if(key==='history')return listView('Reading History',store.get('atv_history',[]),'You have not read any story yet.');
  if(key==='settings')return settingsView();
  $('#view').innerHTML='<div class="loading">Loading news…</div>';
- try{posts=await fetchPosts(key==='home'?'all':key,20);store.set('atv_cache',posts.map(slim))}catch(e){posts=store.get('atv_cache',[]);if(!posts.length&&DEMO){try{posts=await (await fetch('assets/sample-posts.json')).json()}catch{}}if(posts.length){}else{$('#view').innerHTML='<div class="empty"><h2>News load nahi hui</h2><p>Internet check karke dobara try karein.</p><br><button class="btn red" onclick="go(\''+key+'\')">Retry</button></div>';return}}
- if(!posts.length){$('#view').innerHTML='<div class="empty"><h2>Is section me abhi khabar nahi</h2></div>';return}
+ try{posts=await fetchPosts(key==='home'?'all':key,20);store.set('atv_cache',posts.map(slim))}catch(e){posts=store.get('atv_cache',[]);if(!posts.length&&DEMO){try{posts=await (await fetch('assets/sample-posts.json')).json()}catch{}}if(posts.length){}else{$('#view').innerHTML='<div class="empty"><h2>Could not load news</h2><p>Please check your internet connection and try again.</p><br><button class="btn red" onclick="go(\''+key+'\')">Retry</button></div>';return}}
+ if(!posts.length){$('#view').innerHTML='<div class="empty"><h2>No stories in this section yet</h2></div>';return}
  $('#tickText').textContent=posts.slice(0,8).map(p=>esc(p.title.rendered)).join('   •   ');if(key==='home'||key==='all')homeView();else gridView(NAV.find(n=>n[0]===key)?.[1].replace(/^\S+\s/,'')||key,posts);
  window.scrollTo(0,0);document.querySelector('main').scrollTop=0;
 }
 function card(p){return `<button class="card" onclick="openPost(${p.id})"><span class="thumb"><img loading="lazy" src="${imgOf(p)}" onerror="this.src='assets/mountain.jpg'"><span class="chip">${catOf(p)}</span></span><span class="cb"><h3>${esc(p.title.rendered)}</h3><small>🕘 ${ago(p.date)}</small></span></button>`}
+function sortByInterests(list){
+ if(!prefs.cats.length)return list;
+ const names=prefs.cats.map(c=>c.toLowerCase());
+ const score=p=>{const cat=catOf(p).toLowerCase(),t=esc(p.title.rendered).toLowerCase();
+  return names.some(n=>cat.includes(n)||t.includes(n))?0:1};
+ return [...list].sort((a,b)=>score(a)-score(b));
+}
 function homeView(){
- slideIdx=0;const hero=posts.slice(0,5),latest=posts.slice(5,13),trend=posts.slice(0,5);
+ slideIdx=0;const hero=posts.slice(0,5),latest=sortByInterests(posts.slice(5,17)).slice(0,8),trend=posts.slice(0,5);
  $('#view').innerHTML=`<div class="home-grid"><section>
   <div class="hero" id="hero"></div>
-  <div class="sec-head"><h2>Latest News</h2><button onclick="go('top')">View All →</button></div>
+  <div class="sec-head"><h2>${prefs.cats.length?'Latest News — your interests first':'Latest News'}</h2><button onclick="go('top')">View All →</button></div>
   <div class="grid">${latest.map(card).join('')}</div></section>
   <aside class="rail">
    <div class="rail-card"><h3 style="display:flex;justify-content:space-between">((•)) Live TV <button style="color:var(--red);font-size:14px" onclick="go('live')">Watch Now →</button></h3>
@@ -102,21 +116,47 @@ function showSlide(i){const hero=window._hero||[];if(!hero.length)return;slideId
  <div class="slider-nav"><button onclick="showSlide(slideIdx-1)">‹</button><button onclick="showSlide(slideIdx+1)">›</button></div>`}
 function gridView(title,list){$('#view').innerHTML=`<div class="sec-head" style="margin-top:4px"><h2>${title}</h2></div><div class="grid wide">${list.map(card).join('')}</div>`}
 function listView(title,list,empty){
- if(!list.length){$('#view').innerHTML=`<div class="empty"><h2>${title}</h2><p>${empty}</p><br><button class="btn red" onclick="go('home')">Home par jayein</button></div>`;return}
+ if(!list.length){$('#view').innerHTML=`<div class="empty"><h2>${title}</h2><p>${empty}</p><br><button class="btn red" onclick="go('home')">Go to Home</button></div>`;return}
  $('#view').innerHTML=`<div class="sec-head" style="margin-top:4px"><h2>${title}</h2></div><div class="grid wide">${list.map(p=>card(p)).join('')}</div>`;
  window._local=list;
 }
+const YT_CHANNEL='UCkPn784Nba_5gkdWaKipiWQ';
+const YT_UPLOADS='UU'+YT_CHANNEL.slice(2);
 function liveView(){clearInterval(slideTimer);
  $('#view').innerHTML=`<div class="sec-head" style="margin-top:4px"><h2>Live TV & Videos</h2></div>
- <div style="max-width:980px;margin:auto"><div style="position:relative;padding-top:56.25%;border-radius:20px;overflow:hidden;background:#000">
- <iframe src="https://www.youtube.com/embed?listType=search&list=Abotani+TV+Northeast+news&rel=0" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen allow="autoplay;encrypted-media"></iframe></div>
- <p style="color:var(--muted);margin:16px 0">Abotani TV ke latest videos aur ground reports.</p>
- <button class="btn red" onclick="window.open('https://www.youtube.com/results?search_query=Abotani+TV','_blank')">YouTube par kholen ↗</button></div>`}
+ <div style="max-width:980px;margin:auto">
+ <div style="position:relative;padding-top:56.25%;border-radius:20px;overflow:hidden;background:#000">
+ <iframe id="ytPlayer" src="https://www.youtube.com/embed/videoseries?list=${YT_UPLOADS}&rel=0" title="ABOTANI TV on YouTube" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen allow="accelerometer;autoplay;encrypted-media;picture-in-picture"></iframe></div>
+ <p style="color:var(--muted);margin:16px 0">Latest uploads from the official <b>ABOTANI TV</b> YouTube channel, playing inside the app. Use the playlist button in the player to pick a video.</p>
+ <div style="display:flex;gap:12px;flex-wrap:wrap">
+ <button class="btn red" onclick="window.open('https://www.youtube.com/@AbotaniTv/live','_blank')">Watch Live on YouTube ↗</button>
+ <button class="btn ghost" onclick="window.open('https://www.youtube.com/@AbotaniTv','_blank')">Open Channel on YouTube ↗</button>
+ </div>
+ <div id="ytList"></div></div>`;
+ loadVideoList();
+}
+async function loadVideoList(){
+ try{
+  const r=await fetch('https://www.youtube.com/feeds/videos.xml?channel_id='+YT_CHANNEL);
+  if(!r.ok)return;
+  const xml=new DOMParser().parseFromString(await r.text(),'text/xml');
+  const items=[...xml.querySelectorAll('entry')].slice(0,9).map(e=>({
+   id:e.querySelector('videoId')?.textContent,
+   title:e.querySelector('title')?.textContent,
+   date:e.querySelector('published')?.textContent})).filter(v=>v.id);
+  const box=$('#ytList');if(!box||!items.length)return;
+  box.innerHTML=`<div class="sec-head"><h2>Latest Videos</h2></div><div class="grid">${items.map(v=>`
+   <button class="card" onclick="playVideo('${v.id}')">
+    <span class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg"><span class="chip">▶ Video</span></span>
+    <span class="cb"><h3>${v.title}</h3><small>🕘 ${ago(v.date)}</small></span></button>`).join('')}</div>`;
+ }catch(e){/* playlist player above still works; list is optional */}
+}
+function playVideo(id){const f=$('#ytPlayer');if(f){f.src='https://www.youtube.com/embed/'+id+'?autoplay=1&rel=0';f.scrollIntoView({behavior:'smooth',block:'center'})}}
 /* ---------- article ---------- */
 async function openPost(id){
  clearInterval(slideTimer);$('#view').innerHTML='<div class="loading">Loading story…</div>';
  let p=posts.find(x=>x.id===id)||(window._local||[]).find(x=>x.id===id)||store.get('atv_saved',[]).find(x=>x.id===id);
- if(!p||!p.content){try{p=await api('posts/'+id+'?_embed=1')}catch(e){toast('Story load nahi hui');return}}
+ if(!p||!p.content){try{p=await api('posts/'+id+'?_embed=1')}catch(e){toast('Could not load this story');return}}
  currentPost=p;
  const hist=store.get('atv_history',[]).filter(x=>x.id!==p.id);hist.unshift(slim(p));store.set('atv_history',hist.slice(0,30));
  const saved=store.get('atv_saved',[]).some(x=>x.id===p.id);
@@ -151,26 +191,26 @@ function toggleTTS(){if(speechSynthesis.speaking){speechSynthesis.cancel();$('#t
 function toggleSave(){let s=store.get('atv_saved',[]);const has=s.some(x=>x.id===currentPost.id);
  s=has?s.filter(x=>x.id!==currentPost.id):[slim(currentPost),...s];store.set('atv_saved',s);
  $('#saveBtn').textContent=has?'🔖 Save':'🔖 Saved';$('#saveBtn').classList.toggle('on',!has);
- toast(has?'Saved se hataya':'Saved — offline bhi padh sakte hain')}
+ toast(has?'Removed from Saved':'Saved — available offline in Downloads')}
 async function sharePost(){const data={title:esc(currentPost.title.rendered),url:currentPost.link};
  if(navigator.share){try{await navigator.share(data);return}catch{}}
- await navigator.clipboard.writeText(data.title+' '+data.url);toast('Link copy ho gaya')}
+ await navigator.clipboard.writeText(data.title+' '+data.url);toast('Link copied')}
 /* ---------- settings ---------- */
 function settingsView(){
  $('#view').innerHTML=`<div class="sec-head" style="margin-top:4px"><h2>Settings</h2></div><div class="settings">
- <div class="set-row"><div><b>Language / Bhasha</b><p>English (abotanitv.in) ya Hindi (hindi.abotanitv.in)</p></div>
+ <div class="set-row"><div><b>News Language</b><p>English (abotanitv.in) or Hindi (hindi.abotanitv.in). The interface stays in English.</p></div>
   <select id="setLang"><option value="en" ${prefs.lang==='en'?'selected':''}>English</option><option value="hi" ${prefs.lang==='hi'?'selected':''}>Hindi</option></select></div>
- <div class="set-row"><div><b>Dark Mode</b><p>Premium dark look ya light look</p></div><button class="toggle ${prefs.theme==='dark'?'on':''}" id="setTheme"><i></i></button></div>
- <div class="set-row"><div><b>Breaking Notifications</b><p>Nayi badi khabar par alert</p></div><button class="toggle ${prefs.notify?'on':''}" id="setNotify"><i></i></button></div>
- <div class="set-row"><div><b>City (Weather)</b><p>Weather widget ka sheher</p></div>
+ <div class="set-row"><div><b>Dark Mode</b><p>Premium dark look or light look</p></div><button class="toggle ${prefs.theme==='dark'?'on':''}" id="setTheme"><i></i></button></div>
+ <div class="set-row"><div><b>Breaking Notifications</b><p>Alert when the top story changes (checked every 5 minutes while the app is open)</p></div><button class="toggle ${prefs.notify?'on':''}" id="setNotify"><i></i></button></div>
+ <div class="set-row"><div><b>City (Weather)</b><p>City shown in the weather widget</p></div>
   <select id="setCity">${Object.keys(CITIES).map(c=>`<option ${c===prefs.city?'selected':''}>${c}</option>`).join('')}</select></div>
- <div class="set-row"><div><b>Interests</b><p>${prefs.cats.join(', ')||'Koi interest select nahi'}</p></div>
-  <button class="btn ghost" onclick="redoOnboard()">Dobara chunein</button></div>
- <div class="set-row"><div><b>Clear History</b><p>Reading history mita dein</p></div>
-  <button class="btn ghost" onclick="localStorage.removeItem('atv_history');toast('History clear ho gayi')">Clear</button></div>
- <div class="set-row"><div><b>About Abotani TV</b><p>Voice of the Northeast. Founder & Chairman-cum-Managing Director: Dr. Tony Koyu. Editor: Keshav Pathak. Version 1.0.0</p></div>
+ <div class="set-row"><div><b>Interests</b><p>${prefs.cats.join(', ')||'No interests selected'}</p></div>
+  <button class="btn ghost" onclick="redoOnboard()">Choose again</button></div>
+ <div class="set-row"><div><b>Clear History</b><p>Delete your reading history</p></div>
+  <button class="btn ghost" onclick="localStorage.removeItem('atv_history');toast('History cleared')">Clear</button></div>
+ <div class="set-row"><div><b>About Abotani TV</b><p>Voice of the Northeast. Founder & Chairman-cum-Managing Director: Dr. Tony Koyu. Editor: Keshav Pathak. Version 1.0.1</p></div>
   <button class="btn red" onclick="window.open('https://abotanitv.in','_blank')">Website ↗</button></div></div>`;
- $('#setLang').onchange=e=>{prefs.lang=e.target.value;savePrefs();toast('Language badal gayi');go('home')};
+ $('#setLang').onchange=e=>{prefs.lang=e.target.value;savePrefs();toast('News language changed');go('home')};
  $('#setCity').onchange=e=>{prefs.city=e.target.value;savePrefs();loadWeather();toast('City: '+prefs.city)};
  $('#setTheme').onclick=e=>{prefs.theme=prefs.theme==='dark'?'light':'dark';applyTheme();savePrefs();settingsView()};
  $('#setNotify').onclick=async()=>{prefs.notify=!prefs.notify;if(prefs.notify&&Notification.permission==='default')await Notification.requestPermission();savePrefs();settingsView()};
@@ -187,8 +227,8 @@ let searchT;$('#searchInput').oninput=e=>{clearTimeout(searchT);const q=e.target
  if(q.length<2){$('#searchResults').innerHTML='';return}
  searchT=setTimeout(async()=>{$('#searchResults').innerHTML='<p style="color:var(--muted);padding:10px">Searching…</p>';
   try{const r=await api('posts?_embed=1&per_page=12&search='+encodeURIComponent(q));posts=[...r,...posts];
-   $('#searchResults').innerHTML=r.length?r.map(p=>`<button onclick="closeSearch();openPost(${p.id})"><img src="${imgOf(p)}" onerror="this.src='assets/mountain.jpg'"><span><b>${esc(p.title.rendered)}</b><br><small style="color:var(--muted)">${catOf(p)} • ${ago(p.date)}</small></span></button>`).join(''):'<p style="padding:10px;color:var(--muted)">Kuch nahi mila.</p>';
-  }catch{$('#searchResults').innerHTML='<p style="padding:10px">Search fail — internet check karein.</p>'}},350)};
+   $('#searchResults').innerHTML=r.length?r.map(p=>`<button onclick="closeSearch();openPost(${p.id})"><img src="${imgOf(p)}" onerror="this.src='assets/mountain.jpg'"><span><b>${esc(p.title.rendered)}</b><br><small style="color:var(--muted)">${catOf(p)} • ${ago(p.date)}</small></span></button>`).join(''):'<p style="padding:10px;color:var(--muted)">No results found.</p>';
+  }catch{$('#searchResults').innerHTML='<p style="padding:10px">Search failed — please check your internet connection.</p>'}},350)};
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}
  if(e.key==='Escape')closeSearch();
@@ -197,7 +237,7 @@ document.addEventListener('keydown',e=>{
 });
 $('#themeBtn').onclick=()=>{prefs.theme=prefs.theme==='dark'?'light':'dark';applyTheme();savePrefs()};
 $('#bell').onclick=async()=>{if(Notification.permission==='default')await Notification.requestPermission();
- toast(prefs.notify?'Breaking alerts ON hain':'Alerts OFF hain — Settings se on karein');$('#bellDot').style.display='none'};
+ toast(prefs.notify?'Breaking alerts are ON':'Alerts are OFF — turn them on in Settings');$('#bellDot').style.display='none'};
 /* ---------- weather / ticker / refresh ---------- */
 async function loadWeather(){const[lat,lon]=CITIES[prefs.city]||CITIES.Itanagar;
  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`);const d=await r.json();
@@ -218,6 +258,6 @@ function startApp(){
 /* boot */
 applyTheme();
 const DEMO=new URLSearchParams(location.search).get('demo');
-if(DEMO){prefs.onboarded=true}
+if(DEMO&&DEMO!=='ob'){prefs.onboarded=true}
 setTimeout(()=>{const s=$('#splash');s.style.opacity=0;setTimeout(()=>{s.remove();
- if(prefs.onboarded){startApp();if(DEMO==='article')setTimeout(()=>posts[0]&&openPost(posts[0].id),3500)}else{$('#onboard').classList.remove('hidden');renderOB()}},600)},1700);
+ if(prefs.onboarded){startApp();if(DEMO==='article')setTimeout(()=>posts[0]&&openPost(posts[0].id),3500);if(DEMO==='live')setTimeout(()=>go('live'),1200)}else{$('#onboard').classList.remove('hidden');renderOB()}},600)},1700);

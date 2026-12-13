@@ -1,4 +1,4 @@
-{"name":"abotani-tv-news","version":"1.0.0","description":"Abotani TV News — Voice of the Northeast","main":"main.js","author":"Abotani TV",
+{"name":"abotani-tv-news","version":"1.0.1","description":"Abotani TV News — Voice of the Northeast","main":"main.js","author":"Abotani TV",
 "scripts":{"start":"electron .","dist":"electron-builder --win portable"},
 "devDependencies":{"electron":"^33.0.0","electron-builder":"^25.0.0"},
 "build":{"appId":"in.abotanitv.news","productName":"Abotani TV News","win":{"target":"portable"},"files":["index.html","styles.css","app.js","main.js","assets/**"]}}

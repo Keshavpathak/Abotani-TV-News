@@ -124,3 +124,5 @@ body.light .search-pill{background:#fff;color:#555}
 #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#17171f;color:#fff;border:1px solid #3a3a48;padding:13px 22px;border-radius:99px;z-index:95;font-weight:700;box-shadow:0 18px 44px rgba(0,0,0,.45)}
 @media(max-width:1100px){.home-grid{grid-template-columns:1fr}.grid,.grid.wide{grid-template-columns:repeat(2,1fr)}#app{grid-template-columns:210px 1fr}}
 @media print{#side,#topbar,#ticker,#pills,.tools{display:none!important}#app{display:block}main{overflow:visible}}
+.ob-note{max-width:560px;margin:18px auto 0;background:rgba(217,4,22,.10);border:1px solid rgba(217,4,22,.45);border-radius:14px;padding:14px 18px;text-align:left;font-size:14.5px;line-height:1.55;color:#f2d7da}
+body.light .ob-note{color:#5a0a10}
