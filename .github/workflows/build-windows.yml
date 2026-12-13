@@ -29,10 +29,20 @@ jobs:
             **Abotani TV News — Voice of the Northeast**
 
             Windows portable app. No installation needed — download the .exe and run.
-
-            - Live news from abotanitv.in (Arunachal, Northeast, India)
-            - English / Hindi switch
-            - Live TV and videos
-            - Saved and offline reading
-            - Breaking news alerts
           files: dist/*.exe
+  store:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run dist:store
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Abotani-TV-News-StorePackage
+          path: |
+            dist/*.appx
+            dist/*.appxupload
+            dist/*.appxbundle
