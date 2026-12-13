@@ -6,9 +6,9 @@
   "author": "Abotani TV",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable",
-    "dist:store": "electron-builder --win appx",
-    "dist:installer": "electron-builder --win nsis"
+    "dist": "electron-builder --win portable --publish never",
+    "dist:store": "electron-builder --win appx --publish never",
+    "dist:installer": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "^33.0.0",
