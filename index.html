@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abotani TV News</title><link rel="stylesheet" href="styles.css"></head><body>
+<div id="splash"><img src="assets/logo.png" alt="Abotani TV"><div class="splash-bar"><i></i></div><p>VOICE OF THE NORTHEAST</p></div>
+
+<div id="onboard" class="hidden">
+ <div class="ob-card">
+  <button id="obSkip" class="ob-skip">Skip</button>
+  <div id="obBody"></div>
+  <div class="ob-foot"><button id="obBack" class="btn ghost">Back</button><div id="obDots"></div><button id="obNext" class="btn red">Next</button></div>
+ </div>
+</div>
+
+<div id="app" class="hidden">
+ <aside id="side">
+  <div class="side-logo"><img src="assets/logo.png" alt="Abotani TV"></div>
+  <nav id="sideNav"></nav>
+  <div class="side-foot">
+   <button data-nav="saved">🔖 Saved</button>
+   <button data-nav="downloads">⬇ Downloads</button>
+   <button data-nav="history">🕘 History</button>
+   <button data-nav="settings">⚙ Settings</button>
+  </div>
+ </aside>
+ <main>
+  <header id="topbar">
+   <div class="brand"><h1>ABOTANI <span>TV</span></h1><small>VOICE OF THE NORTHEAST</small></div>
+   <button id="searchBtn" class="search-pill">🔍 <span>Search news, videos, people, issues…</span><kbd>Ctrl + K</kbd></button>
+   <div id="weather" class="weather" title="Weather">—</div>
+   <button id="bell" class="icon-btn" title="Notifications">🔔<i id="bellDot"></i></button>
+   <button id="themeBtn" class="icon-btn" title="Dark / Light">◐</button>
+   <div class="avatar" title="Abotani TV">A</div>
+  </header>
+  <div id="ticker"><b><i class="live-dot"></i>BREAKING</b><div class="tick-wrap"><span id="tickText">Loading latest headlines…</span></div></div>
+  <div id="pills"></div>
+  <section id="view"></section>
+ </main>
+</div>
+
+<div id="searchOverlay" class="hidden"><div class="search-box">
+ <input id="searchInput" placeholder="Search news… (Esc to close)" autocomplete="off">
+ <div id="searchResults"></div>
+</div></div>
+<div id="toast" class="hidden"></div>
+<script src="app.js"></script></body></html>
