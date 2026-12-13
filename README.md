@@ -1,4 +1,4 @@
-# Abotani TV News — Windows App v1.0.0
+# Abotani TV News — Windows App v1.0.2
 Voice of the Northeast. Live news from abotanitv.in / hindi.abotanitv.in via WP REST API.
 Founder & Chairman-cum-Managing Director: Dr. Tony Koyu. Editor: Keshav Pathak.
 

@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
 let prefs=Object.assign({lang:'en',theme:'dark',notify:true,city:'Itanagar',cats:[],onboarded:false},store.get('atv_prefs',{}));
-let posts=[],slideIdx=0,slideTimer=null,currentPost=null,fontSize=19,topId=null;
+let posts=[],slideIdx=0,slideTimer=null,currentPost=null,fontSize=19,topId=null,articleStack=[];
 const CITIES={Itanagar:[27.10,93.62],Guwahati:[26.14,91.74],Shillong:[25.58,91.89],Kohima:[25.67,94.11],Imphal:[24.82,93.95],Aizawl:[23.73,92.72],Agartala:[23.83,91.28],Gangtok:[27.33,88.61],Patna:[25.59,85.14],Delhi:[28.61,77.21]};
 const NAV=[['home','⌂ Home'],['live','((•)) Live TV'],['top','🔥 Top Stories'],['arunachal','⛰ Arunachal'],['northeast','🧭 Northeast'],['india','🇮🇳 India'],['world','🌐 World'],['politics','🏛 Politics'],['business','📊 Business'],['sports','🏆 Sports'],['entertainment','🎬 Entertainment'],['technology','💻 Technology']];
 const CATMAP={arunachal:18,northeast:58,india:13,sports:97,technology:10552,entertainment:73,business:10530,world:14};
@@ -13,7 +13,15 @@ const ago=d=>{const m=(Date.now()-new Date(d))/6e4;if(m<60)return Math.max(1,Mat
 const imgOf=p=>p._embedded?.['wp:featuredmedia']?.[0]?.source_url||'assets/mountain.jpg';
 const catOf=p=>p._embedded?.['wp:term']?.[0]?.[0]?.name||'News';
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2600)}
-async function api(path){const r=await fetch(base()+'/wp-json/wp/v2/'+path);if(!r.ok)throw new Error(r.status);return r.json()}
+/* In Electron, API calls go through the main process (window.atv):
+   WordPress sends an empty Access-Control-Allow-Origin for the app://
+   origin, so a direct renderer fetch would be CORS-blocked. In a plain
+   browser (demo/screenshots) fall back to fetch. */
+async function netText(url){
+ if(window.atv?.fetchText){const r=await window.atv.fetchText(url);if(!r.ok)throw new Error(r.status);return r.text}
+ const r=await fetch(url);if(!r.ok)throw new Error(r.status);return r.text();
+}
+async function api(path,site){return JSON.parse(await netText((site||base())+'/wp-json/wp/v2/'+path))}
 async function fetchPosts(key='all',n=20){
   if(key==='all'||key==='top'||key==='home')return api(`posts?_embed=1&per_page=${n}&categories=18,58,13`);
   if(CATMAP[key]&&prefs.lang==='en')return api(`posts?_embed=1&per_page=${n}&categories=${CATMAP[key]}`);
@@ -72,7 +80,7 @@ function buildNav(){
 }
 function markNav(key){$$('#sideNav button').forEach(b=>b.classList.toggle('on',b.dataset.nav===key));$$('#pills button').forEach(b=>b.classList.toggle('on',b.dataset.pill===key))}
 async function go(key){
- markNav(key);clearInterval(slideTimer);
+ markNav(key);clearInterval(slideTimer);articleStack=[];currentPost=null;clearTimeout(window._ytTimer);
  if(key==='live')return liveView();
  if(key==='saved')return listView('Saved Stories',store.get('atv_saved',[]),'No saved stories yet. Open a story and tap Save to keep it here.');
  if(key==='downloads')return listView('Downloads — Offline',store.get('atv_saved',[]),'Stories you save appear here and can be read without internet.');
@@ -125,44 +133,76 @@ const YT_UPLOADS='UU'+YT_CHANNEL.slice(2);
 function liveView(){clearInterval(slideTimer);
  $('#view').innerHTML=`<div class="sec-head" style="margin-top:4px"><h2>Live TV & Videos</h2></div>
  <div style="max-width:980px;margin:auto">
- <div style="position:relative;padding-top:56.25%;border-radius:20px;overflow:hidden;background:#000">
- <iframe id="ytPlayer" src="https://www.youtube.com/embed/videoseries?list=${YT_UPLOADS}&rel=0" title="ABOTANI TV on YouTube" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen allow="accelerometer;autoplay;encrypted-media;picture-in-picture"></iframe></div>
- <p style="color:var(--muted);margin:16px 0">Latest uploads from the official <b>ABOTANI TV</b> YouTube channel, playing inside the app. Use the playlist button in the player to pick a video.</p>
+ <div id="ytWrap" style="position:relative;padding-top:56.25%;border-radius:20px;overflow:hidden;background:#000">
+ <iframe id="ytPlayer" src="https://www.youtube.com/embed/videoseries?list=${YT_UPLOADS}&rel=0" title="ABOTANI TV on YouTube" referrerpolicy="strict-origin-when-cross-origin" onload="ytLoaded()" style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen allow="accelerometer;autoplay;encrypted-media;picture-in-picture"></iframe></div>
+ <div id="ytFallback" class="hidden" style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:16px;text-align:center">
+  <h3 style="margin:0 0 8px">The video player could not load</h3>
+  <p style="color:var(--muted);margin:0 0 16px">Please check your internet connection, or watch on YouTube. The latest videos are also listed below.</p>
+  <button class="btn red" onclick="window.open('https://www.youtube.com/@AbotaniTv','_blank')">Watch on YouTube ↗</button>
+  <button class="btn ghost" onclick="go('live')">Retry Player</button>
+ </div>
+ <p style="color:var(--muted);margin:16px 0">Latest uploads from the official <b>ABOTANI TV</b> YouTube channel, playing inside the app. Use the playlist button in the player, or pick a video below.</p>
  <div style="display:flex;gap:12px;flex-wrap:wrap">
  <button class="btn red" onclick="window.open('https://www.youtube.com/@AbotaniTv/live','_blank')">Watch Live on YouTube ↗</button>
  <button class="btn ghost" onclick="window.open('https://www.youtube.com/@AbotaniTv','_blank')">Open Channel on YouTube ↗</button>
  </div>
  <div id="ytList"></div></div>`;
+ /* If the player document never finishes loading (network hang/block),
+    show the fallback instead of a dead black box. The video cards below
+    are always shown as well, so there is always a working route. */
+ clearTimeout(window._ytTimer);
+ window._ytTimer=setTimeout(()=>{const f=$('#ytFallback');if(f)f.classList.remove('hidden')},12000);
  loadVideoList();
 }
+function ytLoaded(){clearTimeout(window._ytTimer)}
 async function loadVideoList(){
  try{
-  const r=await fetch('https://www.youtube.com/feeds/videos.xml?channel_id='+YT_CHANNEL);
-  if(!r.ok)return;
-  const xml=new DOMParser().parseFromString(await r.text(),'text/xml');
+  const xml=new DOMParser().parseFromString(
+   await netText('https://www.youtube.com/feeds/videos.xml?channel_id='+YT_CHANNEL),'text/xml');
   const items=[...xml.querySelectorAll('entry')].slice(0,9).map(e=>({
    id:e.querySelector('videoId')?.textContent,
    title:e.querySelector('title')?.textContent,
    date:e.querySelector('published')?.textContent})).filter(v=>v.id);
   const box=$('#ytList');if(!box||!items.length)return;
   box.innerHTML=`<div class="sec-head"><h2>Latest Videos</h2></div><div class="grid">${items.map(v=>`
-   <button class="card" onclick="playVideo('${v.id}')">
-    <span class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg"><span class="chip">▶ Video</span></span>
-    <span class="cb"><h3>${v.title}</h3><small>🕘 ${ago(v.date)}</small></span></button>`).join('')}</div>`;
- }catch(e){/* playlist player above still works; list is optional */}
+   <div class="card" onclick="playVideo('${v.id}')">
+    <div class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg"><span class="chip">▶ Video</span></div>
+    <div class="cb"><h3>${esc(v.title)}</h3><small>🕘 ${ago(v.date)}</small>
+    <button class="btn ghost" style="margin-top:10px;padding:7px 14px" onclick="event.stopPropagation();window.open('https://www.youtube.com/watch?v=${v.id}','_blank')">Watch on YouTube ↗</button></div></div>`).join('')}</div>`;
+ }catch(e){/* playlist player + channel buttons above still work; list is optional */}
 }
-function playVideo(id){const f=$('#ytPlayer');if(f){f.src='https://www.youtube.com/embed/'+id+'?autoplay=1&rel=0';f.scrollIntoView({behavior:'smooth',block:'center'})}}
+function playVideo(id){const f=$('#ytPlayer');if(f){const fb=$('#ytFallback');if(fb)fb.classList.add('hidden');
+ clearTimeout(window._ytTimer);
+ window._ytTimer=setTimeout(()=>{const x=$('#ytFallback');if(x)x.classList.remove('hidden')},12000);
+ f.src='https://www.youtube.com/embed/'+id+'?autoplay=1&rel=0';f.scrollIntoView({behavior:'smooth',block:'center'})}}
 /* ---------- article ---------- */
-async function openPost(id){
- clearInterval(slideTimer);$('#view').innerHTML='<div class="loading">Loading story…</div>';
- let p=posts.find(x=>x.id===id)||(window._local||[]).find(x=>x.id===id)||store.get('atv_saved',[]).find(x=>x.id===id);
- if(!p||!p.content){try{p=await api('posts/'+id+'?_embed=1')}catch(e){toast('Could not load this story');return}}
+async function openPost(id,opts={}){
+ clearInterval(slideTimer);clearTimeout(window._ytTimer);
+ /* Opening a story from inside another story (related card or an
+    in-article link) remembers where we came from, so Back returns
+    there instead of dumping the reader on Home. */
+ const pushed=!!(currentPost&&!opts.fromStack&&currentPost.id!==id&&$('#article'));
+ if(pushed)articleStack.push(slim(currentPost));
+ $('#view').innerHTML='<div class="loading">Loading story…</div>';
+ let p=opts.post||posts.find(x=>x.id===id)||(window._local||[]).find(x=>x.id===id)||store.get('atv_saved',[]).find(x=>x.id===id);
+ if(!p||!p.content){try{p=await api('posts/'+id+'?_embed=1',opts.site)}catch(e){
+   if(pushed)articleStack.pop();
+   toast('Could not load this story');
+   if(currentPost)renderPost(currentPost);else go('home');
+   return}}
+ renderPost(p);
+}
+function goBack(){
+ const prev=articleStack.pop();
+ if(prev)renderPost(prev);else go('home');
+}
+function renderPost(p){
  currentPost=p;
  const hist=store.get('atv_history',[]).filter(x=>x.id!==p.id);hist.unshift(slim(p));store.set('atv_history',hist.slice(0,30));
  const saved=store.get('atv_saved',[]).some(x=>x.id===p.id);
  const related=posts.filter(x=>x.id!==p.id).slice(0,4);
  $('#view').innerHTML=`<article class="article" id="article">
-  <button class="btn ghost" onclick="go('home')">← Back</button>
+  <button class="btn ghost" onclick="goBack()">← Back</button>
   <h1>${esc(p.title.rendered)}</h1>
   <div class="meta"><span class="chip">${catOf(p)}</span><span>Abotani TV</span><span>${new Date(p.date).toLocaleString('en-IN')}</span><span>${ago(p.date)}</span></div>
   <img class="hero-img" src="${imgOf(p)}" onerror="this.src='assets/mountain.jpg'">
@@ -182,6 +222,69 @@ async function openPost(id){
  document.querySelector('main').scrollTop=0;
 }
 const slim=p=>({id:p.id,date:p.date,link:p.link,title:p.title,excerpt:p.excerpt,content:p.content,_embedded:p._embedded});
+/* ---------- in-article hyperlinks ----------
+   Links inside a story must not dump the reader onto the website.
+   Abotani TV story/page links open inside this reader (fetched by
+   slug or ?p= ID from the correct English/Hindi site); category/tag/
+   author links open as an in-app listing; everything else opens in
+   the default browser while the app stays on the story. */
+async function openInternalLink(u){
+ const site=/hindi\./i.test(u.hostname)?'https://hindi.abotanitv.in':'https://abotanitv.in';
+ const pid=u.searchParams.get('p');
+ if(pid&&/^\d+$/.test(pid))return openPost(+pid,{site});
+ const parts=u.pathname.split('/').filter(Boolean).map(s=>{try{return decodeURIComponent(s)}catch{return s}});
+ if(!parts.length)return go('home');
+ if(['category','tag','author'].includes(parts[0]))
+  return searchInApp(parts[parts.length-1].replace(/-/g,' '),site);
+ const slug=parts[parts.length-1];
+ if(parts.includes('wp-content')||/\.(jpe?g|png|gif|webp|pdf|mp4|mp3|zip)$/i.test(slug))
+  return window.open(u.href,'_blank');
+ clearInterval(slideTimer);
+ /* Remember the story we are leaving before the loading screen wipes
+    it, so Back returns here after the linked story opens. */
+ const cameFrom=(currentPost&&$('#article'))?slim(currentPost):null;
+ $('#view').innerHTML='<div class="loading">Loading story…</div>';
+ try{
+  let r=await api('posts?slug='+encodeURIComponent(slug)+'&_embed=1',site);
+  if(!r.length)r=await api('pages?slug='+encodeURIComponent(slug)+'&_embed=1',site);
+  if(r.length){
+   posts=[r[0],...posts.filter(x=>x.id!==r[0].id)];
+   if(cameFrom)articleStack.push(cameFrom);
+   return openPost(r[0].id,{site,post:r[0],fromStack:true});
+  }
+ }catch(e){/* fall through to website */}
+ toast('Opening on website…');
+ window.open(u.href,'_blank');
+ if(currentPost)renderPost(currentPost);else go('home');
+}
+async function searchInApp(q,site){
+ clearInterval(slideTimer);articleStack=[];currentPost=null;
+ $('#view').innerHTML='<div class="loading">Loading news…</div>';
+ try{
+  posts=await api('posts?_embed=1&per_page=20&search='+encodeURIComponent(q),site);
+  if(posts.length)gridView('Results: '+q,posts);
+  else $('#view').innerHTML='<div class="empty"><h2>No stories found</h2><br><button class="btn red" onclick="go(\'home\')">Go to Home</button></div>';
+ }catch(e){toast('Could not load news');go('home')}
+ document.querySelector('main').scrollTop=0;
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('#content a[href]');
+ if(!a)return;
+ const href=a.getAttribute('href');
+ if(!href)return;
+ if(href.startsWith('#')){
+  e.preventDefault();
+  const t=document.getElementById(href.slice(1));
+  if(t)t.scrollIntoView({behavior:'smooth'});
+  return;
+ }
+ let u;
+ try{u=new URL(href,base()+'/')}catch{return}
+ e.preventDefault();
+ if(!/^https?:$/.test(u.protocol)){window.open(u.href,'_blank');return}
+ if(/(^|\.)abotanitv\.in$/i.test(u.hostname))openInternalLink(u);
+ else window.open(u.href,'_blank');
+});
 function setFont(d){fontSize=Math.min(26,Math.max(15,fontSize+d));$('#content').style.fontSize=fontSize+'px'}
 function toggleReading(){const a=$('#article');a.classList.toggle('reading');$('#readBtn').classList.toggle('on',a.classList.contains('reading'))}
 function toggleTTS(){if(speechSynthesis.speaking){speechSynthesis.cancel();$('#ttsBtn').textContent='🔊 Listen';return}
@@ -208,7 +311,7 @@ function settingsView(){
   <button class="btn ghost" onclick="redoOnboard()">Choose again</button></div>
  <div class="set-row"><div><b>Clear History</b><p>Delete your reading history</p></div>
   <button class="btn ghost" onclick="localStorage.removeItem('atv_history');toast('History cleared')">Clear</button></div>
- <div class="set-row"><div><b>About Abotani TV</b><p>Voice of the Northeast. Founder & Chairman-cum-Managing Director: Dr. Tony Koyu. Editor: Keshav Pathak. Version 1.0.1</p></div>
+ <div class="set-row"><div><b>About Abotani TV</b><p>Voice of the Northeast. Founder & Chairman-cum-Managing Director: Dr. Tony Koyu. Editor: Keshav Pathak. Version 1.0.2</p></div>
   <button class="btn red" onclick="window.open('https://abotanitv.in','_blank')">Website ↗</button></div></div>`;
  $('#setLang').onchange=e=>{prefs.lang=e.target.value;savePrefs();toast('News language changed');go('home')};
  $('#setCity').onchange=e=>{prefs.city=e.target.value;savePrefs();loadWeather();toast('City: '+prefs.city)};
@@ -240,7 +343,7 @@ $('#bell').onclick=async()=>{if(Notification.permission==='default')await Notifi
  toast(prefs.notify?'Breaking alerts are ON':'Alerts are OFF — turn them on in Settings');$('#bellDot').style.display='none'};
 /* ---------- weather / ticker / refresh ---------- */
 async function loadWeather(){const[lat,lon]=CITIES[prefs.city]||CITIES.Itanagar;
- try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`);const d=await r.json();
+ try{const d=JSON.parse(await netText(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`));
   const code=d.current.weather_code,icon=code===0?'☀️':code<3?'⛅':code<50?'☁️':code<70?'🌧️':'⛈️';
   $('#weather').textContent=`${icon} ${prefs.city} ${Math.round(d.current.temperature_2m)}°C`;
  }catch{$('#weather').textContent='🌡️ '+prefs.city}}
