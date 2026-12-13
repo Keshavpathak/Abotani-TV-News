@@ -1,30 +1,53 @@
 {
- "name": "abotani-tv-news",
- "version": "1.0.2",
- "description": "Abotani TV News — Voice of the Northeast",
- "main": "main.js",
- "author": "Abotani TV",
- "scripts": {
-  "start": "electron .",
-  "dist": "electron-builder --win portable"
- },
- "devDependencies": {
-  "electron": "^33.0.0",
-  "electron-builder": "^25.0.0"
- },
- "build": {
-  "appId": "in.abotanitv.news",
-  "productName": "Abotani TV News",
-  "win": {
-   "target": "portable"
+  "name": "abotani-tv-news",
+  "version": "1.0.2",
+  "description": "Abotani TV News \u2014 Voice of the Northeast",
+  "main": "main.js",
+  "author": "Abotani TV",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable",
+    "dist:store": "electron-builder --win appx"
   },
-  "files": [
-   "index.html",
-   "styles.css",
-   "app.js",
-   "main.js",
-   "preload.js",
-   "assets/**"
-  ]
- }
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "in.abotanitv.news",
+    "productName": "Abotani TV News",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "appx",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "app.js",
+      "main.js",
+      "preload.js",
+      "assets/**"
+    ],
+    "appx": {
+      "identityName": "Dr.TonyKoyu.AbotaniTVNews",
+      "publisher": "CN=BD4CA829-3374-40D9-B453-A1C35D3D37F9",
+      "publisherDisplayName": "Dr. Tony Koyu",
+      "applicationId": "AbotaniTVNews",
+      "displayName": "Abotani TV News",
+      "backgroundColor": "#C8102E",
+      "showNameOnTiles": true
+    }
+  }
 }
